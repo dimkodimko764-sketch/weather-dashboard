@@ -126,3 +126,12 @@ img{
     max-width: 100%;
     height: auto;
 }
+
+#refresh-button {
+    padding: 14px 28px;
+    font-size: 18px;
+    font-weight: 600;
+    margin: 20px 0;
+    cursor: pointer;
+    border-radius: 8px;
+}

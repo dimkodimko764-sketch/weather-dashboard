@@ -103,3 +103,62 @@ warmest_button.addEventListener('click', () => {
     const warmest_day = document.querySelector('#warmest-day');
     warmest_day.textContent = "Найтепліший день:" + warmest.day
 });
+
+const API_URL = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
+
+const weatherCodes = {
+        0: 'Ясно',
+        1: 'Помірно ясно',
+        2: 'Помірна хмарність',
+        3: 'Хмарно',
+        45: 'Туман'
+    };
+
+async function loadData() {
+
+    // Отримання погодних даних з Open-Meteo API
+    // https://api.open-meteo.com/
+    async function loadData(){
+
+    errorMessage.textContent = ``;
+    loading.textContent = 'Виконується завантаження';
+    try {
+        const response = await fetch (API_URL);
+
+        if (!response.ok) {
+            throw new Error(`Виявленно помилку ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log(data);
+
+        const apiWeather = [{
+            day: data.current.time,
+            tepm: data.current.temperature_2m,
+            description: weatherCodes [data.current.weather_code]
+        }];
+
+        showWeather(apiWeather);
+    }
+
+    catch (error) {
+        errorMessage.textContent = `Помилка: не вдалося отримати інформацію про погоду`;
+        console.error(error);
+    }
+
+    finally {
+    loading.textContent = '';
+}
+
+}
+
+const errorMessage = document.querySelector('#error-message');
+const loading = document.querySelector(`#loading`);
+loadData();
+
+const refresh_button = document.querySelector(`#refresh-button`);
+refresh_button.addEventListener(`click`, () => {
+loadData();
+
+});
+}
