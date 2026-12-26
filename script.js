@@ -7,6 +7,56 @@ const forecast =
 {day: 'Субота', tepm: 3, description: 'Помірно'},
 {day: 'Неділя', tepm: 4, description: 'Ясно'}]
 
+const app = Vue.createApp({
+    data() {
+        return{
+            forecast: forecast.map((item, index) => ({
+            id: index + 1,
+            day: item.day,
+            tempC: item.tepm,
+            description: item.description
+            })),
+            lastToggle: null
+        }
+    },
+
+    methods: {
+        handleTemperatureToggle(day, showFahrenheit){
+
+            this.lastToggle = {day, showFahrenheit};
+
+        }
+    },
+});
+
+app.component('weather-card', {
+    props: {
+    day: String,
+    tempC: Number, 
+    description: String,
+    },
+
+    emits: ['toggle-temperature'],
+
+    data() {
+
+        return {
+            
+            showFahrenheit: false 
+        }; 
+},
+
+    template: `
+    <article @click="showFahrenheit = !showFahrenheit; $emit('toggle-temperature', day, showFahrenheit)">
+        <h3> {{ day }} </h3>
+        <p> {{ tempC }}°C; {{ description }} </p>
+        <p v-if="showFahrenheit"> {{ tempC * 9 / 5 + 32}}°F </p>
+    </article>
+    `
+});
+
+const vm = app.mount('#app');
+
 // Перетворення температури з градусів Цельсія у градуси Фаренгейта
 const toFahrenheit = (c) => c * 9 / 5 + 32 ;
 
@@ -18,11 +68,11 @@ for (const day of forecast){
         console.log("Морозно");
 }
 
-const card = document.querySelector('.weekend_day');
-card.remove();
+// const card = document.querySelector('.weekend_day');
+// card.remove();
 const current_weather = document.querySelector('#forecast');
 
-function showWeather(forecast) {
+/* function showWeather(forecast)  {
     current_weather.querySelectorAll('article[data-temp]').forEach(article => article.remove());
 
     for (const weather_day of forecast) {
@@ -45,10 +95,10 @@ function showWeather(forecast) {
 
         current_weather.append(article);
     }
-}
+} */
 
 // Вітображення прогнозу погоди
-showWeather(forecast)
+// showWeather(forecast)
 
 const temp = document.querySelector('#avg-temp');
 let minTempetature;
@@ -74,12 +124,18 @@ form.addEventListener ('submit', function(event) {
         description: description,
     }
 
-    forecast.push(newWeather);
-
-    showWeather(forecast);
+    vm.forecast.push ({
+        id: Math.max(0, ...vm.forecast.map(item => item.id)) + 1,
+        day: newWeather.day,
+        tempC: newWeather.tepm,
+        description: newWeather.description
+    });
 
     form.reset();
+
 });
+
+   
 
 const tempInput = document.querySelector('#tempC');
 tempInput.addEventListener('input', () => {
@@ -138,8 +194,13 @@ async function loadData() {
             description: weatherCodes [data.current.weather_code]
         }];
 
-        showWeather(apiWeather);
-    }
+        vm.forecast = apiWeather.map((item, index) => ({
+            id: index + 1,
+            day: item.day,
+            tempC: item.tepm,
+            description: item.description
+            }));
+        }
 
     catch (error) {
         errorMessage.textContent = `Помилка: не вдалося отримати інформацію про погоду`;
@@ -152,13 +213,13 @@ async function loadData() {
 
 }
 
-const errorMessage = document.querySelector('#error-message');
-const loading = document.querySelector(`#loading`);
-loadData();
+    const errorMessage = document.querySelector('#error-message');
+    const loading = document.querySelector(`#loading`);
+    loadData();
 
-const refresh_button = document.querySelector(`#refresh-button`);
-refresh_button.addEventListener(`click`, () => {
-loadData();
+    const refresh_button = document.querySelector(`#refresh-button`);
+    refresh_button.addEventListener(`click`, () => {
+    loadData();
 
-});
+    });
 }
