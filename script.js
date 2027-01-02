@@ -170,10 +170,6 @@ const weatherCodes = {
         45: 'Туман'
     };
 
-async function loadData() {
-
-    // Отримання погодних даних з Open-Meteo API
-    // https://api.open-meteo.com/
     async function loadData(){
 
     errorMessage.textContent = ``;
@@ -209,7 +205,7 @@ async function loadData() {
 
     finally {
     loading.textContent = '';
-}
+    }
 
 }
 
@@ -222,4 +218,244 @@ async function loadData() {
     loadData();
 
     });
+
+    const cities = [
+        {id: 1,
+            name: 'Київ',
+            lat: 50.45,
+            lon: 30.52,
+            temperature: 20,
+            weatherCode: 0,
+            time: '15:00'
+            }
+        ]
+
+    function saveToLocalStorage(items) {
+        localStorage.setItem('cities', JSON.stringify(items));
+
+        }
+
+    function loadFromLocalStorage() {
+        try {
+
+            const data = localStorage.getItem('cities');
+
+            if (data == null) {
+
+                return [];
+            }
+
+            return JSON.parse(data);
+
+        } catch (error) {
+
+            console.error(error);
+            return [];
+
+        }
+    }
+
+let savedCities = loadFromLocalStorage();
+
+function addCity(city) {
+
+    savedCities.push(city);
+    saveToLocalStorage(savedCities);
+
 }
+
+function editCity(id, updateCity) {
+
+    const index = savedCities.findIndex(city => city.id == id);
+    if (index !== -1) {
+
+        savedCities[index] = {
+
+            ...savedCities[index],
+            ...updateCity,
+            id: id
+
+        };
+
+        saveToLocalStorage(savedCities);
+    }
+}
+
+function deleteCity(id) {
+    savedCities = savedCities.filter(city => city.id !== id);
+    saveToLocalStorage(savedCities);
+}
+
+const DB_NAME = 'WeatherDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'cities';
+
+function openDB() {
+
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION) 
+        request.onupgradeneeded = (event) => {
+
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+
+                db.createObjectStore(STORE_NAME, {keyPath: 'id'});
+
+            }
+        
+        }
+
+        request.onsuccess = (event) => {
+
+            resolve(event.target.result);
+        };
+
+        request.onerror = (event) => {
+
+            reject(event.target.error);
+        };   
+    });
+}
+
+// додавання нового міста
+async function addCityDB(city) {
+
+    const db = await openDB();
+    const transaction = db.transaction(STORE_NAME, 'readwrite')
+    const store = transaction.objectStore(STORE_NAME)
+    store.add(city);
+    await new Promise((resolve, reject) => {
+
+        transaction.oncomplete = () => {
+
+            resolve(city);
+        };
+
+        transaction.onabort = () => {
+
+            reject(transaction.error);
+        };
+    });
+    await renderCitiesBD();
+}
+
+// отримання збережених міст
+async function getAllCitiesDB() {
+
+    const db = await openDB();
+    const transaction = db.transaction(STORE_NAME, 'readonly');
+    const store = transaction.objectStore(STORE_NAME)
+    const request = store.getAll();
+
+    return new Promise((resolve, reject) => {
+
+        request.onsuccess = () => {
+
+            resolve(request.result);
+
+            };
+
+        request.onerror = () => {
+
+            reject(request.error);
+
+            };
+    });
+}
+
+// редагування запису міст
+async function editCityDB(city) {
+
+    const db = await openDB();
+    const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    store.put(city);
+
+    await new Promise((resolve, reject) => {
+
+        transaction.oncomplete = () => {
+
+            resolve();
+};
+
+transaction.onabort = () => {
+    reject(transaction.error);
+};
+
+    });
+    await renderCitiesBD();
+}
+
+// видалення запису міст
+async function deleteCityDB (id) {
+
+    const db = await openDB();
+    const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    store.delete(id);
+
+    await new Promise((resolve, reject) => {
+
+        transaction.oncomplete = () => {
+
+            resolve();
+        }
+
+        transaction.onabort = () => {
+
+            reject(transaction.error);
+        }
+    });
+    await renderCitiesBD();
+}
+
+// перенесення записів
+async function migrateToIndexedDB() {
+
+    const migrated = localStorage.getItem('migrated');
+
+    if (migrated === 'true') {
+        return;
+    }
+
+    const items = loadFromLocalStorage();
+
+    for (const city of items) {
+        await editCityDB(city);
+    }
+
+    localStorage.setItem('migrated', 'true');
+}
+
+// вібодраження збережених міст
+async function renderCitiesBD() {
+
+    const items = await getAllCitiesDB();
+    const container = document.querySelector('#saved-cities');
+    container.innerHTML = '';
+
+    for (const city of items) {
+
+        const article = document.createElement('article');
+        article.textContent = `${city.name}: ${city.temperature} °C`;
+        container.appendChild(article);
+    }
+}
+
+// ініціалізація та обробка помилок
+async function initDB() {
+    try {
+
+        await migrateToIndexedDB();
+        await renderCitiesBD();
+    }
+
+    catch (error) {
+
+        console.error(error);
+        const dbError = document.querySelector('#db-error');
+        if (dbError) {
+            dbError.textContent = 'Не вдалося завантажити дані з IndexedDB';
+        }
+    }
+} initDB();
